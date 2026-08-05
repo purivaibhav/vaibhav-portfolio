@@ -223,7 +223,7 @@ function Hero() {
           className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto"
         >
           {[
-            { k: '1+', v: 'Years Experience' },
+            { k: '4+', v: 'Years Experience' },
             { k: 'Full Stack', v: 'Developer' },
             { k: 'React \u00b7 Next.js', v: 'Node.js' },
             { k: 'Freelance', v: 'Available Now' },
@@ -259,8 +259,8 @@ function About() {
     <Section
       id="about"
       eyebrow="About Me"
-      title="Full Stack Developer building for the modern web."
-      subtitle="I'm Vaibhav Puri — passionate about crafting scalable web applications with a focus on clean code, performance, and delightful user experiences."
+      title="Software Engineer building for the modern web."
+      subtitle="I'm Vaibhav Puri — a Software Engineer with 4+ years of freelance experience, specializing in building modern, scalable, and high-performance web applications. I help startups, personal brands, and businesses create fast, responsive, and user-friendly digital products using React, Next.js, Node.js, and modern web technologies."
     >
       <div className="grid md:grid-cols-3 gap-4">
         {[

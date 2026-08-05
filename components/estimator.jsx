@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, Loader2, Clock, Layers, ListChecks, AlertTriangle, ArrowRight, Bot } from 'lucide-react'
+import { Sparkles, Loader2, Clock, Layers, ListChecks, AlertTriangle, ArrowRight, Bot, Mail, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
@@ -22,11 +23,15 @@ export default function Estimator() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const [estimateId, setEstimateId] = useState(null)
+  const [lead, setLead] = useState({ name: '', email: '' })
+  const [leadStatus, setLeadStatus] = useState('idle') // idle | loading | success | error
+  const [leadError, setLeadError] = useState('')
 
   async function submit(e) {
     e.preventDefault()
     if (idea.trim().length < 10) { setError('Please describe your idea a bit more.'); return }
-    setError(''); setLoading(true); setResult(null)
+    setError(''); setLoading(true); setResult(null); setLeadStatus('idle'); setEstimateId(null)
     try {
       const res = await fetch('/api/estimate', {
         method: 'POST',
@@ -36,10 +41,30 @@ export default function Estimator() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed')
       setResult(data.estimate)
+      setEstimateId(data.estimateId)
     } catch (err) {
       setError(err.message || 'Something went wrong')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function submitLead(e) {
+    e.preventDefault()
+    if (!lead.email || !estimateId) return
+    setLeadStatus('loading'); setLeadError('')
+    try {
+      const res = await fetch('/api/estimate/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estimateId, name: lead.name, email: lead.email }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed')
+      setLeadStatus('success')
+    } catch (err) {
+      setLeadStatus('error')
+      setLeadError(err.message || 'Something went wrong')
     }
   }
 
@@ -211,11 +236,51 @@ export default function Estimator() {
                       </div>
                     )}
 
-                    <div className="rounded-2xl border border-blue-200/60 dark:border-cyan-400/20 bg-blue-50/50 dark:bg-blue-500/5 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      <div className="text-sm text-slate-700 dark:text-slate-200">{result.nextSteps}</div>
-                      <Button asChild size="sm" className="rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 flex-shrink-0">
-                        <a href="#contact">Book a Call <ArrowRight className="ml-1 h-3.5 w-3.5" /></a>
-                      </Button>
+                    <div className="rounded-2xl border border-blue-200/60 dark:border-cyan-400/20 bg-gradient-to-br from-blue-50/70 to-cyan-50/70 dark:from-blue-500/5 dark:to-cyan-500/5 p-5">
+                      {leadStatus === 'success' ? (
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-500/20 text-green-600 dark:text-green-400 flex items-center justify-center flex-shrink-0">
+                            <Check className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-white">Saved! Vaibhav will reach out shortly.</div>
+                            <div className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">Your scope has been sent to Vaibhav along with your contact details.</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-start gap-2 mb-3">
+                            <Mail className="h-4 w-4 text-blue-600 dark:text-cyan-400 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <div className="font-semibold text-slate-900 dark:text-white text-sm">{result.nextSteps || 'Want Vaibhav to reach out?'}</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Drop your email — I&apos;ll send your scope and follow up personally within 24 hours.</div>
+                            </div>
+                          </div>
+                          <form onSubmit={submitLead} className="grid sm:grid-cols-[1fr_1fr_auto] gap-2">
+                            <Input
+                              type="text"
+                              value={lead.name}
+                              onChange={(e) => setLead({ ...lead, name: e.target.value })}
+                              placeholder="Your name (optional)"
+                              className="h-10 rounded-full dark:bg-slate-950/50 dark:border-white/10 dark:text-white"
+                              disabled={leadStatus === 'loading'}
+                            />
+                            <Input
+                              type="email"
+                              required
+                              value={lead.email}
+                              onChange={(e) => setLead({ ...lead, email: e.target.value })}
+                              placeholder="you@company.com"
+                              className="h-10 rounded-full dark:bg-slate-950/50 dark:border-white/10 dark:text-white"
+                              disabled={leadStatus === 'loading'}
+                            />
+                            <Button type="submit" size="sm" disabled={leadStatus === 'loading' || !lead.email} className="rounded-full h-10 px-5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                              {leadStatus === 'loading' ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Send Scope <ArrowRight className="ml-1 h-3.5 w-3.5" /></>}
+                            </Button>
+                          </form>
+                          {leadStatus === 'error' && <div className="mt-2 text-xs text-red-600 dark:text-red-400">{leadError}</div>}
+                        </>
+                      )}
                     </div>
 
                     <div className="text-[11px] text-slate-400 dark:text-slate-500 text-center pt-2">
