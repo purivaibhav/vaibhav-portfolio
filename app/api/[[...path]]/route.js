@@ -11,6 +11,12 @@ const uri = process.env.MONGO_URL
 const dbName = process.env.DB_NAME || 'portfolio'
 const RESEND_KEY = process.env.RESEND_API_KEY
 const OWNER_EMAIL = 'purivaibhav785@gmail.com'
+const OWNER_NAME = 'Vaibhav Puri'
+const VERIFIED_DOMAIN = process.env.RESEND_VERIFIED_DOMAIN || ''
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ''
+// If a domain is verified in Resend, use it; otherwise fall back to sandbox sender.
+const OWNER_FROM = VERIFIED_DOMAIN ? `Vaibhav Puri <hello@${VERIFIED_DOMAIN}>` : 'Vaibhav Portfolio <onboarding@resend.dev>'
+const VISITOR_FROM = VERIFIED_DOMAIN ? `Vaibhav Puri <hello@${VERIFIED_DOMAIN}>` : 'Vaibhav Puri <onboarding@resend.dev>'
 
 if (!global._mongoClientPromise) {
   const client = new MongoClient(uri)
@@ -88,7 +94,7 @@ async function sendOwnerEmail({ name, email, company, message, draft }) {
     const resend = new Resend(RESEND_KEY)
     const bodyHtml = escapeHtml(draft.body || '').replaceAll('\n', '<br />')
     const { data, error } = await resend.emails.send({
-      from: 'Vaibhav Portfolio <onboarding@resend.dev>',
+      from: OWNER_FROM,
       to: [OWNER_EMAIL],
       replyTo: email,
       subject: `[Lead] ${name}${company ? ` (${company})` : ''} — ${draft.subject}`,
@@ -120,6 +126,64 @@ async function sendOwnerEmail({ name, email, company, message, draft }) {
     return { status: 'sent', id: data?.id }
   } catch (err) {
     console.error('Resend exception:', err)
+    return { status: 'failed', error: err.message }
+  }
+}
+
+// --- Send auto-confirmation email to the visitor ---
+async function sendVisitorAutoReply({ name, email, message }) {
+  if (!RESEND_KEY) return { status: 'skipped', reason: 'RESEND_API_KEY not set' }
+  // Without a verified domain, Resend restricts recipients — mark as pending and skip.
+  if (!VERIFIED_DOMAIN) return { status: 'pending-domain', reason: 'Verify a Resend domain to enable auto-reply to visitors' }
+  try {
+    const resend = new Resend(RESEND_KEY)
+    const firstName = String(name).trim().split(' ')[0] || 'there'
+    const preview = escapeHtml(String(message).slice(0, 240) + (message.length > 240 ? '…' : ''))
+    const { data, error } = await resend.emails.send({
+      from: VISITOR_FROM,
+      to: [String(email).trim()],
+      replyTo: OWNER_EMAIL,
+      subject: `Thanks for reaching out, ${firstName} — I'll be in touch soon`,
+      html: `
+        <div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:32px 24px;color:#0f172a;background:#ffffff">
+          <div style="text-align:center;margin-bottom:24px">
+            <div style="display:inline-block;height:56px;width:56px;border-radius:28px;background:linear-gradient(135deg,#2563EB,#06B6D4);color:white;font-weight:700;font-size:20px;line-height:56px;text-align:center">VP</div>
+          </div>
+
+          <h1 style="font-size:22px;font-weight:600;margin:0 0 12px;letter-spacing:-0.01em">Hey ${escapeHtml(firstName)}, thanks for the message!</h1>
+
+          <p style="font-size:15px;line-height:1.65;color:#334155;margin:0 0 16px">
+            I got your inquiry and I'll personally get back to you within <strong>24 hours</strong> (usually much sooner). In the meantime, feel free to reply to this email with any extra context — screenshots, references, deadlines, budget range — anything helps me give you a sharper reply.
+          </p>
+
+          <div style="margin:20px 0;padding:16px;background:#f8fafc;border-left:3px solid #2563EB;border-radius:6px">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;font-weight:600;margin-bottom:6px">Your message</div>
+            <div style="font-size:14px;color:#475569;line-height:1.6;white-space:pre-wrap">${preview}</div>
+          </div>
+
+          <p style="font-size:15px;line-height:1.65;color:#334155;margin:0 0 20px">
+            If your project is time-sensitive, feel free to book a quick 20-min discovery call and we can talk through it live.
+          </p>
+
+          <p style="font-size:15px;line-height:1.65;color:#334155;margin:0 0 8px">Talk soon,</p>
+          <p style="font-size:15px;line-height:1.65;color:#0f172a;font-weight:600;margin:0">${OWNER_NAME}</p>
+          <p style="font-size:13px;color:#64748b;margin:2px 0 0">Software Engineer · 4+ years freelance experience</p>
+
+          <div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;text-align:center">
+            <a href="https://www.linkedin.com/in/vaibhav-puri-182b51375/" style="color:#2563EB;text-decoration:none;margin:0 8px">LinkedIn</a>
+            ·
+            <a href="mailto:${OWNER_EMAIL}" style="color:#2563EB;text-decoration:none;margin:0 8px">${OWNER_EMAIL}</a>
+          </div>
+        </div>
+      `,
+    })
+    if (error) {
+      console.error('Visitor auto-reply error:', error)
+      return { status: 'failed', error: error.message || 'unknown' }
+    }
+    return { status: 'sent', id: data?.id }
+  } catch (err) {
+    console.error('Visitor auto-reply exception:', err)
     return { status: 'failed', error: err.message }
   }
 }
@@ -164,6 +228,7 @@ export async function POST(request, { params }) {
       }
 
       const emailResult = await sendOwnerEmail({ ...contact, draft })
+      const visitorEmailResult = await sendVisitorAutoReply(contact)
 
       const db = await getDb()
       await db.collection('contacts').insertOne({
@@ -171,9 +236,11 @@ export async function POST(request, { params }) {
         aiDraft: draft,
         emailStatus: emailResult.status,
         emailId: emailResult.id || null,
+        visitorEmailStatus: visitorEmailResult.status,
+        visitorEmailId: visitorEmailResult.id || null,
       })
 
-      return json({ ok: true, id: contact.id, emailStatus: emailResult.status })
+      return json({ ok: true, id: contact.id, emailStatus: emailResult.status, visitorEmailStatus: visitorEmailResult.status })
     }
 
     // --- AI Chatbot (streaming) ---
@@ -300,7 +367,7 @@ Do NOT quote a price. Timeline reference: Landing 1-2 weeks, Business Website 2-
           const stack = (est.recommendedStack || []).map(escapeHtml).join(', ')
           const features = (est.keyFeatures || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')
           const { data, error } = await resend.emails.send({
-            from: 'Vaibhav Portfolio <onboarding@resend.dev>',
+            from: OWNER_FROM,
             to: [OWNER_EMAIL],
             replyTo: String(email).trim(),
             subject: `[Warm Lead] ${name || 'Anonymous'} — ${est.projectType || 'Project'} estimate`,
@@ -334,6 +401,39 @@ Do NOT quote a price. Timeline reference: Landing 1-2 weeks, Business Website 2-
       }
 
       return json({ ok: true, emailStatus })
+    }
+
+    // --- Admin: login (returns ok if password matches) ---
+    if (path === 'admin/login') {
+      const body = await request.json()
+      const pwd = String(body?.password || '')
+      if (!ADMIN_PASSWORD) return json({ error: 'Admin not configured' }, 500)
+      if (pwd !== ADMIN_PASSWORD) return json({ error: 'Invalid password' }, 401)
+      return json({ ok: true, token: ADMIN_PASSWORD })
+    }
+
+    // --- Admin: fetch all leads/contacts/estimates ---
+    if (path === 'admin/data') {
+      const auth = request.headers.get('x-admin-token') || ''
+      if (!ADMIN_PASSWORD || auth !== ADMIN_PASSWORD) return json({ error: 'Unauthorized' }, 401)
+
+      const db = await getDb()
+      const [contacts, estimates] = await Promise.all([
+        db.collection('contacts').find({}).sort({ createdAt: -1 }).limit(200).toArray(),
+        db.collection('estimates').find({}).sort({ createdAt: -1 }).limit(200).toArray(),
+      ])
+      // Strip Mongo _id for JSON safety
+      const clean = (arr) => arr.map(({ _id, ...rest }) => rest)
+      return json({
+        ok: true,
+        contacts: clean(contacts),
+        estimates: clean(estimates),
+        stats: {
+          totalContacts: contacts.length,
+          totalEstimates: estimates.length,
+          capturedLeads: estimates.filter((e) => e.leadEmail).length,
+        },
+      })
     }
 
     return json({ error: 'Not found' }, 404)
