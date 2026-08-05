@@ -422,7 +422,6 @@ Do NOT quote a price. Timeline reference: Landing 1-2 weeks, Business Website 2-
         db.collection('contacts').find({}).sort({ createdAt: -1 }).limit(200).toArray(),
         db.collection('estimates').find({}).sort({ createdAt: -1 }).limit(200).toArray(),
       ])
-      // Strip Mongo _id for JSON safety
       const clean = (arr) => arr.map(({ _id, ...rest }) => rest)
       return json({
         ok: true,
@@ -434,6 +433,62 @@ Do NOT quote a price. Timeline reference: Landing 1-2 weeks, Business Website 2-
           capturedLeads: estimates.filter((e) => e.leadEmail).length,
         },
       })
+    }
+
+    // --- Admin: delete a contact or estimate ---
+    if (path === 'admin/delete') {
+      const auth = request.headers.get('x-admin-token') || ''
+      if (!ADMIN_PASSWORD || auth !== ADMIN_PASSWORD) return json({ error: 'Unauthorized' }, 401)
+      const body = await request.json()
+      const { collection, id } = body || {}
+      if (!collection || !id) return json({ error: 'collection and id required' }, 400)
+      if (!['contacts', 'estimates'].includes(collection)) return json({ error: 'invalid collection' }, 400)
+      const db = await getDb()
+      const result = await db.collection(collection).deleteOne({ id: String(id) })
+      return json({ ok: true, deleted: result.deletedCount })
+    }
+
+    // --- Admin: export CSV ---
+    if (path === 'admin/export') {
+      const auth = request.headers.get('x-admin-token') || ''
+      if (!ADMIN_PASSWORD || auth !== ADMIN_PASSWORD) return json({ error: 'Unauthorized' }, 401)
+      const body = await request.json()
+      const kind = String(body?.kind || 'contacts')
+      const db = await getDb()
+      if (kind === 'contacts') {
+        const rows = await db.collection('contacts').find({}).sort({ createdAt: -1 }).toArray()
+        const header = ['createdAt', 'name', 'email', 'company', 'message', 'ownerEmailStatus', 'visitorEmailStatus', 'aiDraftSubject']
+        const csv = [
+          header.join(','),
+          ...rows.map((r) => [
+            r.createdAt, r.name, r.email, r.company || '', (r.message || '').replaceAll('"', '""'),
+            r.emailStatus || '', r.visitorEmailStatus || '', (r.aiDraft?.subject || '').replaceAll('"', '""'),
+          ].map((v) => `"${String(v ?? '').replaceAll('\n', ' ')}"`).join(',')),
+        ].join('\n')
+        return new Response(csv, {
+          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="contacts-${Date.now()}.csv"` },
+        })
+      } else {
+        const rows = await db.collection('estimates').find({}).sort({ createdAt: -1 }).toArray()
+        const header = ['createdAt', 'leadName', 'leadEmail', 'projectType', 'complexity', 'timelineMin', 'timelineMax', 'idea', 'summary', 'stack', 'features']
+        const csv = [
+          header.join(','),
+          ...rows.map((r) => {
+            const est = r.estimate || {}
+            return [
+              r.createdAt, r.leadName || '', r.leadEmail || '', est.projectType || '', est.complexity || '',
+              est.timelineWeeks?.min || '', est.timelineWeeks?.max || '',
+              (r.idea || '').replaceAll('"', '""'),
+              (est.summary || '').replaceAll('"', '""'),
+              (est.recommendedStack || []).join('; '),
+              (est.keyFeatures || []).join('; '),
+            ].map((v) => `"${String(v ?? '').replaceAll('\n', ' ')}"`).join(',')
+          }),
+        ].join('\n')
+        return new Response(csv, {
+          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="estimates-${Date.now()}.csv"` },
+        })
+      }
     }
 
     return json({ error: 'Not found' }, 404)

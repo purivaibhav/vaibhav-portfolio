@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   Lock, Loader2, Mail, User, Building2, Calendar, Sparkles, Clock, Layers,
-  CheckCircle2, XCircle, AlertCircle, LogOut, Inbox, Bot, ChevronDown, ChevronUp, Copy
+  CheckCircle2, XCircle, AlertCircle, LogOut, Inbox, Bot, ChevronDown, ChevronUp, Copy, Trash2, Download
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -38,15 +38,22 @@ function formatDate(iso) {
   } catch { return iso }
 }
 
-function ContactCard({ c }) {
+function ContactCard({ c, onDelete }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const copyDraft = () => {
     if (!c.aiDraft?.body) return
     navigator.clipboard.writeText(c.aiDraft.body)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleDelete = async () => {
+    if (!confirm(`Delete lead from ${c.name}? This can't be undone.`)) return
+    setDeleting(true)
+    try { await onDelete(c.id) } finally { setDeleting(false) }
   }
 
   return (
@@ -86,6 +93,9 @@ function ContactCard({ c }) {
               <Mail className="mr-1 h-3.5 w-3.5" /> Reply in Gmail
             </a>
           </Button>
+          <Button size="sm" variant="ghost" onClick={handleDelete} disabled={deleting} className="rounded-full text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/10 ml-auto">
+            {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          </Button>
         </div>
 
         {open && c.aiDraft && (
@@ -111,21 +121,32 @@ function ContactCard({ c }) {
   )
 }
 
-function EstimateCard({ e }) {
+function EstimateCard({ e, onDelete }) {
   const est = e.estimate || {}
   const captured = !!e.leadEmail
+  const [deleting, setDeleting] = useState(false)
+  const handleDelete = async () => {
+    if (!confirm('Delete this estimate? This can\'t be undone.')) return
+    setDeleting(true)
+    try { await onDelete(e.id) } finally { setDeleting(false) }
+  }
   return (
     <Card className={`border-slate-200/70 dark:border-white/10 dark:bg-slate-900/50 rounded-2xl overflow-hidden ${captured ? 'ring-1 ring-blue-200 dark:ring-cyan-500/20' : ''}`}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Badge className="rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-0">{est.projectType || 'Project'}</Badge>
             <Badge className="rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-0 font-normal">{est.complexity || '—'}</Badge>
             <Badge className="rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-0 font-normal inline-flex items-center gap-1">
               <Clock className="h-3 w-3" /> {est.timelineWeeks?.min || '?'}–{est.timelineWeeks?.max || '?'} weeks
             </Badge>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(e.createdAt)}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(e.createdAt)}</span>
+            <button onClick={handleDelete} disabled={deleting} className="h-7 w-7 rounded-full text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 inline-flex items-center justify-center transition">
+              {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            </button>
+          </div>
         </div>
 
         {captured ? (
@@ -231,20 +252,63 @@ function Dashboard({ token, onLogout }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState('contacts')
+  const [exporting, setExporting] = useState(false)
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await fetch('/api/admin/data', { method: 'POST', headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }, body: '{}' })
-        if (res.status === 401) { onLogout(); return }
-        const d = await res.json()
-        setData(d)
-      } finally {
-        setLoading(false)
-      }
+  const loadData = async () => {
+    try {
+      const res = await fetch('/api/admin/data', { method: 'POST', headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }, body: '{}' })
+      if (res.status === 401) { onLogout(); return }
+      const d = await res.json()
+      setData(d)
+    } finally {
+      setLoading(false)
     }
-    fetchData()
-  }, [token, onLogout])
+  }
+
+  useEffect(() => { loadData() }, [token])
+
+  const handleDelete = async (collection, id) => {
+    const res = await fetch('/api/admin/delete', {
+      method: 'POST',
+      headers: { 'x-admin-token': token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ collection, id }),
+    })
+    if (res.ok) {
+      setData((prev) => ({
+        ...prev,
+        [collection]: prev[collection].filter((x) => x.id !== id),
+        stats: {
+          ...prev.stats,
+          totalContacts: collection === 'contacts' ? prev.stats.totalContacts - 1 : prev.stats.totalContacts,
+          totalEstimates: collection === 'estimates' ? prev.stats.totalEstimates - 1 : prev.stats.totalEstimates,
+          capturedLeads: collection === 'estimates' ? prev.estimates.filter((e) => e.id !== id && e.leadEmail).length : prev.stats.capturedLeads,
+        },
+      }))
+    }
+  }
+
+  const handleExport = async (kind) => {
+    setExporting(true)
+    try {
+      const res = await fetch('/api/admin/export', {
+        method: 'POST',
+        headers: { 'x-admin-token': token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind }),
+      })
+      if (!res.ok) throw new Error('Export failed')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${kind}-${new Date().toISOString().slice(0, 10)}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -301,7 +365,7 @@ function Dashboard({ token, onLogout }) {
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-2 mb-5">
+        <div className="flex items-center gap-2 mb-5 flex-wrap">
           {[
             { key: 'contacts', label: `Contacts (${data?.contacts?.length || 0})` },
             { key: 'estimates', label: `Estimates (${data?.estimates?.length || 0})` },
@@ -318,18 +382,30 @@ function Dashboard({ token, onLogout }) {
               {t.label}
             </button>
           ))}
+          <div className="ml-auto">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleExport(tab)}
+              disabled={exporting}
+              className="rounded-full dark:border-white/15 dark:text-slate-100 dark:hover:bg-white/10"
+            >
+              {exporting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
+              Export CSV
+            </Button>
+          </div>
         </div>
 
         {/* Content */}
         <div className="space-y-3">
           {tab === 'contacts' && (
             data?.contacts?.length > 0
-              ? data.contacts.map((c) => <ContactCard key={c.id} c={c} />)
+              ? data.contacts.map((c) => <ContactCard key={c.id} c={c} onDelete={(id) => handleDelete('contacts', id)} />)
               : <div className="text-center py-16 text-slate-500 dark:text-slate-400">No contact submissions yet.</div>
           )}
           {tab === 'estimates' && (
             data?.estimates?.length > 0
-              ? data.estimates.map((e) => <EstimateCard key={e.id} e={e} />)
+              ? data.estimates.map((e) => <EstimateCard key={e.id} e={e} onDelete={(id) => handleDelete('estimates', id)} />)
               : <div className="text-center py-16 text-slate-500 dark:text-slate-400">No estimates yet.</div>
           )}
         </div>

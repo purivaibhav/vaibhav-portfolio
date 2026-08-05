@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Script from 'next/script'
 import { motion } from 'framer-motion'
 import {
   ArrowRight, Github, Linkedin, Mail, ExternalLink, Code2, Layout, Rocket,
-  Palette, Plug, Gauge, Check, Loader2, Sparkles, Sun, Moon, Star, Quote
+  Palette, Plug, Gauge, Check, Loader2, Sparkles, Sun, Moon, Star, Quote, Calendar
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -43,26 +44,43 @@ const projects = [
     tag: 'Business Website',
     tech: ['Next.js', 'Tailwind', 'Framer Motion'],
     img: 'https://images.unsplash.com/photo-1519222970733-f546218fa6d7?w=1200&q=80',
+    live: 'https://www.chiseldental.co.in/',
   },
   {
     title: 'Gym Landing Page',
     tag: 'Landing Page',
     tech: ['React', 'Tailwind', 'Node.js'],
     img: 'https://images.unsplash.com/photo-1487338875411-8880f74114a2?w=1200&q=80',
+    live: 'https://starkfitnesskochi.com/',
   },
   {
     title: 'Restaurant Website',
     tag: 'Business Website',
     tech: ['Next.js', 'MongoDB', 'REST API'],
     img: 'https://images.unsplash.com/photo-1487014679447-9f8336841d58?w=1200&q=80',
+    live: 'https://www.pizzaexpress.com/',
   },
   {
     title: 'Personal Brand Portfolio',
     tag: 'Portfolio',
     tech: ['Next.js', 'Framer Motion', 'Tailwind'],
     img: 'https://images.pexels.com/photos/326514/pexels-photo-326514.jpeg?w=1200&q=80',
+    live: '/',
   },
 ]
+
+const CALENDLY_URL = 'https://calendly.com/purivaibhav785/30min'
+
+function openCalendly(e) {
+  if (e) e.preventDefault()
+  if (typeof window !== 'undefined' && window.Calendly) {
+    window.Calendly.initPopupWidget({ url: CALENDLY_URL })
+    return false
+  }
+  // Fallback: open in new tab if the widget hasn't loaded yet
+  if (typeof window !== 'undefined') window.open(CALENDLY_URL, '_blank')
+  return false
+}
 
 const skills = {
   Frontend: ['React', 'Next.js', 'JavaScript', 'TypeScript', 'Tailwind CSS'],
@@ -157,12 +175,13 @@ function Nav() {
             <a href="#work" className="hover:text-slate-900 dark:hover:text-white transition">Work</a>
             <a href="#testimonials" className="hover:text-slate-900 dark:hover:text-white transition">Reviews</a>
             <a href="#faq" className="hover:text-slate-900 dark:hover:text-white transition">FAQ</a>
+            <a href="#book" className="hover:text-slate-900 dark:hover:text-white transition">Book</a>
             <a href="#contact" className="hover:text-slate-900 dark:hover:text-white transition">Contact</a>
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle isDark={isDark} toggle={toggle} />
             <Button asChild size="sm" className="rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
-              <a href="#contact">Book a Call <ArrowRight className="ml-1 h-4 w-4" /></a>
+              <a href={CALENDLY_URL} onClick={openCalendly}>Book a Call <ArrowRight className="ml-1 h-4 w-4" /></a>
             </Button>
           </div>
         </div>
@@ -213,7 +232,7 @@ function Hero() {
             <a href="#work">View My Work <ArrowRight className="ml-1.5 h-4 w-4" /></a>
           </Button>
           <Button asChild size="lg" variant="outline" className="rounded-full h-12 px-7 border-slate-300 dark:border-white/15 bg-white/70 dark:bg-white/5 backdrop-blur dark:text-slate-100 dark:hover:bg-white/10">
-            <a href="#contact">Book a Call</a>
+            <a href={CALENDLY_URL} onClick={openCalendly}>Book a Call</a>
           </Button>
         </motion.div>
 
@@ -344,11 +363,15 @@ function Portfolio() {
                   ))}
                 </div>
                 <div className="mt-5 flex gap-2">
-                  <Button size="sm" className="rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
-                    Live Demo <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                  <Button size="sm" asChild className="rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                    <a href={p.live} target={p.live.startsWith('http') ? '_blank' : undefined} rel="noreferrer">
+                      Live Demo <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
                   </Button>
-                  <Button size="sm" variant="outline" className="rounded-full border-slate-300 dark:border-white/15 dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/10">
-                    <Github className="mr-1.5 h-3.5 w-3.5" /> GitHub
+                  <Button size="sm" variant="outline" asChild className="rounded-full border-slate-300 dark:border-white/15 dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/10">
+                    <a href="https://github.com/" target="_blank" rel="noreferrer">
+                      <Github className="mr-1.5 h-3.5 w-3.5" /> GitHub
+                    </a>
                   </Button>
                 </div>
               </CardContent>
@@ -588,22 +611,70 @@ function Footer() {
   )
 }
 
+function Booking() {
+  return (
+    <section id="book" className="py-24 md:py-32 relative overflow-hidden">
+      <div className="absolute inset-0 bg-white dark:bg-slate-950" />
+      <div className="absolute -top-20 right-1/4 h-[400px] w-[400px] rounded-full bg-blue-500/10 blur-3xl" />
+      <div className="absolute -bottom-20 left-1/4 h-[400px] w-[400px] rounded-full bg-cyan-500/10 blur-3xl" />
+      <div className="relative mx-auto max-w-4xl px-6">
+        <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto">
+          <Badge variant="outline" className="rounded-full border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur px-4 py-1.5 text-slate-700 dark:text-slate-200">
+            <Calendar className="mr-1.5 h-3.5 w-3.5 text-blue-600 dark:text-cyan-400" />
+            Book a Discovery Call
+          </Badge>
+          <h2 className="mt-4 text-3xl md:text-5xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            Pick a time that <span className="gradient-text">works for you</span>.
+          </h2>
+          <p className="mt-4 text-lg text-slate-600 dark:text-slate-300">
+            Free 30-minute call. We&apos;ll talk through your project, timeline, and how I can help — no pressure.
+          </p>
+        </motion.div>
+
+        <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }} className="mt-10">
+          <Card className="border-slate-200/70 dark:border-white/10 dark:bg-slate-900/60 rounded-3xl overflow-hidden shadow-lg shadow-slate-900/5">
+            <CardContent className="p-0">
+              <div
+                className="calendly-inline-widget"
+                data-url={`${CALENDLY_URL}?hide_landing_page_details=1&hide_gdpr_banner=1&primary_color=2563EB`}
+                style={{ minWidth: '320px', height: '680px' }}
+              />
+            </CardContent>
+          </Card>
+          <div className="mt-6 text-center">
+            <Button asChild variant="outline" className="rounded-full border-slate-300 dark:border-white/15 dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/10">
+              <a href={CALENDLY_URL} target="_blank" rel="noreferrer">
+                Open in Calendly <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+              </a>
+            </Button>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  )
+}
+
 function App() {
   return (
-    <main className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      <Nav />
-      <Hero />
-      <About />
-      <Services />
-      <Portfolio />
-      <Estimator />
-      <Skills />
-      <Testimonials />
-      <FAQ />
-      <Contact />
-      <Footer />
-      <FloatingAssistant />
-    </main>
+    <>
+      <link rel="stylesheet" href="https://assets.calendly.com/assets/external/widget.css" />
+      <Script src="https://assets.calendly.com/assets/external/widget.js" strategy="lazyOnload" />
+      <main className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+        <Nav />
+        <Hero />
+        <About />
+        <Services />
+        <Portfolio />
+        <Estimator />
+        <Skills />
+        <Testimonials />
+        <FAQ />
+        <Booking />
+        <Contact />
+        <Footer />
+        <FloatingAssistant />
+      </main>
+    </>
   )
 }
 
