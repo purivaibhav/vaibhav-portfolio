@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge'
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from '@/components/ui/accordion'
+import FloatingAssistant from '@/components/floating-assistant'
+import Estimator from '@/components/estimator'
 
 const CONTACT_EMAIL = 'purivaibhav785@gmail.com'
 const LINKEDIN_URL = 'https://www.linkedin.com/in/vaibhav-puri-182b51375/'
@@ -594,11 +596,13 @@ function App() {
       <About />
       <Services />
       <Portfolio />
+      <Estimator />
       <Skills />
       <Testimonials />
       <FAQ />
       <Contact />
       <Footer />
+      <FloatingAssistant />
     </main>
   )
 }
