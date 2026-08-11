@@ -8,7 +8,7 @@ const inter = Inter({
   display: 'swap',
 })
 
-const SITE_URL = 'https://VaibhavDev.com'
+const SITE_URL = 'https://buildwithvaibhav.com'
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),

@@ -1,4 +1,4 @@
-const SITE_URL = 'https://VaibhavDev.com'
+const SITE_URL = 'https://buildwithvaibhav.com'
 
 export default function robots() {
   return {

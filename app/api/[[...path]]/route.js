@@ -115,7 +115,7 @@ async function sendOwnerEmail({ name, email, company, message, draft }) {
             <div style="line-height:1.6">${bodyHtml}</div>
           </div>
 
-          <div style="margin-top:24px;font-size:12px;color:#94a3b8">Sent from your portfolio at VaibhavDev.com · Reply directly to reach ${escapeHtml(name)}</div>
+          <div style="margin-top:24px;font-size:12px;color:#94a3b8">Sent from your portfolio at buildwithvaibhav.com · Reply directly to reach ${escapeHtml(name)}</div>
         </div>
       `,
     })
